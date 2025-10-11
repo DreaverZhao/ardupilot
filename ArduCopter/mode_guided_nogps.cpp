@@ -17,9 +17,22 @@ bool ModeGuidedNoGPS::init(bool ignore_checks)
 // guided_run - runs the guided controller
 // should be called at 100hz or more
 void ModeGuidedNoGPS::run()
-{
-    // run angle controller
-    ModeGuided::angle_control_run();
+{    
+    switch (submode())
+    {
+    case SubMode::Angle:
+        // run angle controller
+        ModeGuided::angle_control_run();
+        break;
+
+    case SubMode::Actuator:
+        // run actuator controller
+        ModeGuided::actuator_control_run();
+        break;
+        
+    default:
+        break;
+    }
 }
 
 #endif

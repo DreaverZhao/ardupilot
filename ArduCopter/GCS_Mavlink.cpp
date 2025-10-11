@@ -156,6 +156,9 @@ void GCS_MAVLINK_Copter::send_position_target_local_ned()
     case ModeGuided::SubMode::Angle:
         // we don't have a local target when in angle mode
         return;
+    case ModeGuided::SubMode::Actuator:
+        // we don't have a local target when in actuator mode
+        return;    
     case ModeGuided::SubMode::TakeOff:
     case ModeGuided::SubMode::WP:
     case ModeGuided::SubMode::Pos:
@@ -1277,6 +1280,20 @@ void GCS_MAVLINK_Copter::handle_message_set_attitude_target(const mavlink_messag
                 climb_rate_or_thrust, use_thrust);
 }
 
+void GCS_MAVLINK_Copter::handle_message_set_actuator_target(const mavlink_message_t &msg)
+{
+        mavlink_set_actuator_control_target_t packet;
+        mavlink_msg_set_actuator_control_target_decode(&msg, &packet);
+
+        // exit if vehicle is not in Guided mode or Auto-Guided mode
+        if (!copter.flightmode->in_guided_mode()) {
+            // GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Not in guided mode");
+            return;            
+        }
+        // copter.mode_guided.set_actuator_ctrl(packet.group_mlx, packet.controls);
+        copter.mode_guided_nogps.set_actuator_ctrl(packet.group_mlx, packet.controls);
+}
+
 void GCS_MAVLINK_Copter::handle_message_set_position_target_local_ned(const mavlink_message_t &msg)
 {
         // decode packet
@@ -1493,6 +1510,9 @@ void GCS_MAVLINK_Copter::handle_message(const mavlink_message_t &msg)
 #if MODE_GUIDED_ENABLED
     case MAVLINK_MSG_ID_SET_ATTITUDE_TARGET:
         handle_message_set_attitude_target(msg);
+        break;
+    case MAVLINK_MSG_ID_SET_ACTUATOR_CONTROL_TARGET:    // MAV ID: 139
+        handle_message_set_actuator_target(msg);
         break;
     case MAVLINK_MSG_ID_SET_POSITION_TARGET_LOCAL_NED:
         handle_message_set_position_target_local_ned(msg);

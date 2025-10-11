@@ -421,6 +421,11 @@ int16_t AP_MotorsMulticopter::output_to_pwm(float actuator)
     return pwm_output;
 }
 
+void AP_MotorsMulticopter::update_thrust_actuator_relation(void)
+{
+    thr_lin.update_lift_max_from_batt_voltage();
+}
+
 // adds slew rate limiting to actuator output
 void AP_MotorsMulticopter::set_actuator_with_slew(float& actuator_output, float input)
 {
