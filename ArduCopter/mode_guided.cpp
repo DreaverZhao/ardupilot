@@ -1257,8 +1257,17 @@ void ModeGuided::output_to_motors()
             }
 
             float ch_thrust = guided_actuator_state.motor_mlx_thrust[i];
-            float ch_throttle = motors->thr_lin.thrust_to_actuator(ch_thrust);
-            int16_t pwm = motors->get_pwm_output_min() + (motors->get_pwm_output_max() - motors->get_pwm_output_min()) * ch_throttle;
+            float ch_throttle;
+            int16_t pwm;
+            if (motors->is_3d_mode_enabled() && ch_thrust < 0.0f) {
+                ch_throttle = motors->thr_lin.thrust_to_actuator(-ch_thrust);
+                pwm = 1000 + 500 * ch_throttle;  // for dshot, 1000 is reverse min, 1499 is reverse max
+            } else {
+                // normal positive thrust, either from 1000-2000 without 3D, or from 1500-2000 with 3D
+                ch_throttle = motors->thr_lin.thrust_to_actuator(ch_thrust);
+                pwm = motors->get_pwm_output_min() + (motors->get_pwm_output_max() - motors->get_pwm_output_min()) * ch_throttle;
+            }
+            
             motors->rc_write(i, pwm);
 
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "No. %d: Thrust = %.2f, throttle = %.2f, pwm = %d", 

@@ -233,6 +233,12 @@
 #endif
 
 //////////////////////////////////////////////////////////////////////////////
+// 3D Modes - allow vehicle to generate reverse thrust
+#ifndef BIDIRECTIONAL_THRUST_ENABLED
+# define BIDIRECTIONAL_THRUST_ENABLED HAL_DSHOT_ENABLED && FRAME_CONFIG != HELI_FRAME
+#endif
+
+//////////////////////////////////////////////////////////////////////////////
 // Turtle - allow vehicle to be flipped over after a crash
 #ifndef MODE_TURTLE_ENABLED
 # define MODE_TURTLE_ENABLED HAL_DSHOT_ENABLED && FRAME_CONFIG != HELI_FRAME

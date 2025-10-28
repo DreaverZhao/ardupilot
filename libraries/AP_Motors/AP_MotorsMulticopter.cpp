@@ -495,8 +495,15 @@ void AP_MotorsMulticopter::update_throttle_range()
     // if all outputs are digital adjust the range. We also do this for type PWM_RANGE, as those use the
     // scaled output, which is then mapped to PWM via the SRV_Channel library
     if (SRV_Channels::have_digital_outputs(get_motor_mask()) || (_pwm_type == PWMType::PWM_RANGE) || (_pwm_type == PWMType::PWM_ANGLE)) {
-        _pwm_min.set_and_default(1000);
-        _pwm_max.set_and_default(2000);
+        if (_3d_mode_enabled) {
+            // 3D mode - set min to mid point
+            _pwm_min.set_and_default(1500);
+            _pwm_max.set_and_default(2000);
+        } else {
+            // normal mode - set min to 1000
+            _pwm_min.set_and_default(1000);
+            _pwm_max.set_and_default(2000);
+        }
     }
 
     hal.rcout->set_esc_scaling(get_pwm_output_min(), get_pwm_output_max());
@@ -796,6 +803,12 @@ void AP_MotorsMulticopter::convert_pwm_min_max_param(int16_t radio_min, int16_t 
     }
     _pwm_min.set_and_save(radio_min);
     _pwm_max.set_and_save(radio_max);
+}
+
+// enable 3d mode, change pwm mapping
+void AP_MotorsMulticopter::set_3d_mode(bool enabled)
+{
+    _3d_mode_enabled = enabled;
 }
 
 bool AP_MotorsMulticopter::arming_checks(size_t buflen, char *buffer) const
