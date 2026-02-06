@@ -2873,30 +2873,52 @@ void GCS_MAVLINK::send_opticalflow()
         return;
     }
 
-    // get rates from sensor
-    const Vector2f &flowRate = optflow->flowRate();
+    mavlink_message_t msg = optflow->get_last_msg();
+    mavlink_optical_flow_t packet;
+
+    if (msg.msgid != 0) {
+        mavlink_msg_optical_flow_decode(&msg, &packet);
+    }
+
     const Vector2f &bodyRate = optflow->bodyRate();
 
-    float hagl = 0;
-#if AP_AHRS_ENABLED
-    if (!AP::ahrs().get_hagl(hagl)) {
-        hagl = 0;
-    }
-#endif
-
-    // populate and send message
     mavlink_msg_optical_flow_send(
         chan,
-        AP_HAL::millis(),
+        AP_HAL::micros64(),
         0, // sensor id is zero
-        flowRate.x,
-        flowRate.y,
-        flowRate.x - bodyRate.x,
-        flowRate.y - bodyRate.y,
-        optflow->quality(),
-        hagl,  // ground distance (in meters) set to zero
-        flowRate.x,
-        flowRate.y);
+        packet.flow_x,
+        packet.flow_y,
+        packet.flow_comp_m_x,
+        packet.flow_comp_m_y,
+        packet.quality,
+        packet.ground_distance,
+        bodyRate.x,
+        bodyRate.y);
+
+//     // get rates from sensor
+//     const Vector2f &flowRate = optflow->flowRate();
+//     const Vector2f &bodyRate = optflow->bodyRate();
+
+//     float hagl = 0;
+// #if AP_AHRS_ENABLED
+//     if (!AP::ahrs().get_hagl(hagl)) {
+//         hagl = 0;
+//     }
+// #endif
+
+//     // populate and send message
+//     mavlink_msg_optical_flow_send(
+//         chan,
+//         AP_HAL::millis(),
+//         0, // sensor id is zero
+//         flowRate.x,
+//         flowRate.y,
+//         flowRate.x - bodyRate.x,
+//         flowRate.y - bodyRate.y,
+//         optflow->quality(),
+//         hagl,  // ground distance (in meters) set to zero
+//         flowRate.x,
+//         flowRate.y);
 }
 #endif  // AP_OPTICALFLOW_ENABLED
 

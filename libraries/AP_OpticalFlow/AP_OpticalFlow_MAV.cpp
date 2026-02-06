@@ -62,8 +62,8 @@ void AP_OpticalFlow_MAV::update(void)
         const float flow_scale_factor_y = 1.0f + 0.001f * _flowScaler().y;
 
         // copy flow rates to state structure
-        state.flowRate = { ((float)flow_sum.x / count) * flow_scale_factor_x * dt,
-                           ((float)flow_sum.y / count) * flow_scale_factor_y * dt };
+        state.flowRate = { ((float)flow_sum.x / count) * flow_scale_factor_x * 36 / 10 / 10000 / dt,
+                           ((float)flow_sum.y / count) * flow_scale_factor_y * 36 / 10 / 10000 / dt };
 
         // copy average body rate to state structure
         state.bodyRate = { gyro_sum.x / gyro_sum_count, gyro_sum.y / gyro_sum_count };
