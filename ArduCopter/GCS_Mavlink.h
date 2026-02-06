@@ -47,6 +47,7 @@ protected:
 #endif
 
     void handle_message_set_attitude_target(const mavlink_message_t &msg);
+    void handle_message_set_actuator_target(const mavlink_message_t &msg);
     void handle_message_set_position_target_global_int(const mavlink_message_t &msg);
     void handle_message_set_position_target_local_ned(const mavlink_message_t &msg);
 
