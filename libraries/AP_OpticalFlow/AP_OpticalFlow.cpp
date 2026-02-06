@@ -222,6 +222,7 @@ void AP_OpticalFlow::handle_msg(const mavlink_message_t &msg)
 
     if (backend != nullptr) {
         backend->handle_msg(msg);
+        _msg = msg;
     }
 }
 

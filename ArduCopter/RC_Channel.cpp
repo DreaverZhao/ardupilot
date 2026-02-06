@@ -109,6 +109,7 @@ void RC_Channel_Copter::init_aux_function(const AUX_FUNC ch_option, const AuxSwi
     case AUX_FUNC::ZIGZAG_SaveWP:
     case AUX_FUNC::ACRO:
     case AUX_FUNC::AUTO_RTL:
+    case AUX_FUNC::ENABLE_3D_MODE:
     case AUX_FUNC::TURTLE:
     case AUX_FUNC::SIMPLE_HEADING_RESET:
     case AUX_FUNC::ARMDISARM_AIRMODE:
@@ -619,6 +620,40 @@ bool RC_Channel_Copter::do_aux_function(const AUX_FUNC ch_option, const AuxSwitc
 #if MODE_AUTO_ENABLED
         case AUX_FUNC::AUTO_RTL:
             do_aux_function_change_mode(Mode::Number::AUTO_RTL, ch_flag);
+            break;
+#endif
+
+#if BIDIRECTIONAL_THRUST_ENABLED
+        case AUX_FUNC::ENABLE_3D_MODE:
+            switch (ch_flag) {
+            case AuxSwitchPos::HIGH:
+                if (!copter.motors->is_3d_mode_enabled()) {
+                    // turn on dshot 3d mode
+                    hal.rcout->send_dshot_command(AP_HAL::RCOutput::DSHOT_3D_ON, 
+                                     AP_HAL::RCOutput::ALL_CHANNELS, 0, 10, true);
+                    // reverse all motors, as they will now spin in the opposite direction
+                    hal.rcout->set_reversed_mask(~hal.rcout->get_reversed_mask());
+                    // change motor pwm mapping
+                    copter.motors->set_3d_mode(true);
+                    gcs().send_text(MAV_SEVERITY_WARNING, "3D mode enabled!!!");
+                    gcs().send_text(MAV_SEVERITY_WARNING, "This will change the throttle to pwm mapping");
+                }
+                break;
+            case AuxSwitchPos::MIDDLE:
+                break;
+            case AuxSwitchPos::LOW:
+                if (copter.motors->is_3d_mode_enabled()) {
+                    // disable 3d mode
+                    hal.rcout->send_dshot_command(AP_HAL::RCOutput::DSHOT_3D_OFF, 
+                                     AP_HAL::RCOutput::ALL_CHANNELS, 0, 10, true);
+                    // reverse all motors back to normal
+                    hal.rcout->set_reversed_mask(~hal.rcout->get_reversed_mask());
+                    // back to normal motor pwm mapping
+                    copter.motors->set_3d_mode(false);
+                    gcs().send_text(MAV_SEVERITY_INFO, "3D mode disabled");
+                }
+                break;
+            }
             break;
 #endif
 

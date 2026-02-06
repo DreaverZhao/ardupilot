@@ -73,6 +73,8 @@ public:
     // parameter check for MOT_PWM_MIN/MAX, returns true if parameters are valid
     bool check_mot_pwm_params() const;
 
+    void                update_thrust_actuator_relation(void);
+
     // set thrust compensation callback
     FUNCTOR_TYPEDEF(thrust_compensation_fn_t, void, float *, uint8_t);
     void                set_thrust_compensation_callback(thrust_compensation_fn_t callback) {
@@ -88,6 +90,10 @@ public:
 
     // convert values to PWM min and max if not configured
     void                convert_pwm_min_max_param(int16_t radio_min, int16_t radio_max);
+
+    // convert pwm mapping to 3d modes
+    void                set_3d_mode(bool enabled);
+    bool                is_3d_mode_enabled() const { return _3d_mode_enabled; }
 
     // return thrust for motor motor_num, returns true if value is valid false otherwise
     bool                get_thrust(uint8_t motor_num, float& thr_out) const override;
@@ -181,6 +187,9 @@ protected:
 
     // motor output variables
     bool                motor_enabled[AP_MOTORS_MAX_NUM_MOTORS];    // true if motor is enabled
+
+    // 3d mode enabled
+    bool                _3d_mode_enabled;
 
     // spool variables
     float               _spin_up_ratio;      // throttle percentage (0 ~ 1) between zero and throttle_min

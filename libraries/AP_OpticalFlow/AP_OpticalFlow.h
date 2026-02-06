@@ -71,6 +71,10 @@ public:
     // handle optical flow mavlink messages
     void handle_msg(const mavlink_message_t &msg);
 
+    mavlink_message_t get_last_msg() const {
+        return _msg;
+    }
+
 #if HAL_MSP_OPTICALFLOW_ENABLED
     // handle optical flow msp messages
     void handle_msp(const MSP::msp_opflow_data_message_t &pkt);
@@ -138,6 +142,8 @@ private:
 
     void Log_Write_Optflow();
     uint32_t _log_bit = -1;     // bitmask bit which indicates if we should log.  -1 means we always log
+
+    mavlink_message_t _msg;     // reusable mavlink message
 
 #if AP_OPTICALFLOW_CALIBRATOR_ENABLED
     // calibrator

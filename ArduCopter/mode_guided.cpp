@@ -23,6 +23,13 @@ struct {
     bool use_thrust;
 } static guided_angle_state;
 
+struct {
+    uint32_t update_time_ms;
+    uint8_t group_mlx;
+    float actuator_ctrl[8];
+    float motor_mlx_thrust[AP_MOTORS_MAX_NUM_MOTORS];
+} static guided_actuator_state;
+
 struct Guided_Limit {
     uint32_t timeout_ms;  // timeout (in seconds) from the time that guided is invoked
     float alt_min_cm;   // lower altitude limit in cm above home (0 = no limit)
@@ -93,6 +100,10 @@ void ModeGuided::run()
 
     case SubMode::Angle:
         angle_control_run();
+        break;
+
+    case SubMode::Actuator:
+        actuator_control_run();
         break;
     }
  }
@@ -329,6 +340,21 @@ void ModeGuided::angle_control_start()
     guided_angle_state.use_yaw_rate = false;
 }
 
+void ModeGuided::actuator_control_start()
+{
+    guided_mode = SubMode::Actuator;
+
+    // initialise targets
+    guided_actuator_state.update_time_ms = millis();
+    guided_actuator_state.group_mlx = 0;
+    for(int i = 0; i < 8; i++){
+        guided_actuator_state.actuator_ctrl[i] = 0;
+    }
+    for(int i = 0; i < AP_MOTORS_MAX_NUM_MOTORS; i++){
+        guided_actuator_state.motor_mlx_thrust[i] = 0;
+    }
+}
+
 // set_destination - sets guided mode's target destination
 // Returns true if the fence is enabled and guided waypoint is within the fence
 // else return false if the waypoint is outside the fence
@@ -422,6 +448,7 @@ bool ModeGuided::get_wp(Location& destination) const
     case SubMode::Accel:
     case SubMode::VelAccel:
     case SubMode::PosVelAccel:
+    case SubMode::Actuator:
         break;
     }
 
@@ -679,6 +706,19 @@ void ModeGuided::set_angle(const Quaternion &attitude_quat, const Vector3f &ang_
     // log target
     copter.Log_Write_Guided_Attitude_Target(guided_mode, roll_rad, pitch_rad, yaw_rad, ang_vel_body, guided_angle_state.thrust, guided_angle_state.climb_rate_cms * 0.01);
 #endif
+}
+
+void ModeGuided::set_actuator_ctrl(uint8_t group_mlx_cmd , float ctrl_cmd[])
+{
+    if (guided_mode != SubMode::Actuator) {
+        actuator_control_start();
+    }
+
+    guided_actuator_state.group_mlx = group_mlx_cmd;
+    for(int i = 0; i < 8; i++)
+    {
+        guided_actuator_state.actuator_ctrl[i] = ctrl_cmd[i];
+    }
 }
 
 // takeoff_run - takeoff in guided mode
@@ -1004,6 +1044,22 @@ void ModeGuided::angle_control_run()
     }
 }
 
+void ModeGuided::actuator_control_run()
+{
+    for(int i = 0; i < 4; i++) {
+        guided_actuator_state.motor_mlx_thrust[i] = guided_actuator_state.actuator_ctrl[i];
+    }
+    for(int i = 4; i < AP_MOTORS_MAX_NUM_MOTORS; i++) {
+        guided_actuator_state.motor_mlx_thrust[i] = 0;
+    }
+
+    // GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "in actuator_control_run: thrust = %.2f, %.2f, %.2f, %.2f", 
+    // (float)guided_actuator_state.motor_mlx_thrust[0], 
+    // (float)guided_actuator_state.motor_mlx_thrust[1], 
+    // (float)guided_actuator_state.motor_mlx_thrust[2], 
+    // (float)guided_actuator_state.motor_mlx_thrust[3]);
+}
+
 // helper function to set yaw state and targets
 void ModeGuided::set_yaw_state(bool use_yaw, float yaw_cd, bool use_yaw_rate, float yaw_rate_cds, bool relative_angle)
 {
@@ -1133,6 +1189,7 @@ int32_t ModeGuided::wp_bearing() const
     case SubMode::Accel:
     case SubMode::VelAccel:
     case SubMode::Angle:
+    case SubMode::Actuator:
         // these do not have bearings
         return 0;
     }
@@ -1152,6 +1209,7 @@ float ModeGuided::crosstrack_error() const
     case SubMode::PosVelAccel:
         return pos_control->crosstrack_error();
     case SubMode::Angle:
+    case SubMode::Actuator:
         // no track to have a crosstrack to
         return 0;
     }
@@ -1177,6 +1235,53 @@ bool ModeGuided::resume()
 {
     _paused = false;
     return true;
+}
+
+void ModeGuided::output_to_motors()
+{
+    if(guided_mode == SubMode::Actuator)
+    {
+        motors->update_thrust_actuator_relation();
+
+        const bool allow_output = motors->armed() && motors->get_interlock();
+
+        for(int i = 0; i < AP_MOTORS_MAX_NUM_MOTORS; i++)
+        {
+            if (!motors->is_motor_enabled(i)) {
+                continue;
+            }
+
+            if (!allow_output) {
+                motors->rc_write(i, motors->get_pwm_output_min());
+                continue;
+            }
+
+            float ch_thrust = guided_actuator_state.motor_mlx_thrust[i];
+            float ch_throttle;
+            int16_t pwm;
+            if (motors->is_3d_mode_enabled() && ch_thrust < 0.0f) {
+                ch_throttle = motors->thr_lin.thrust_to_actuator(-ch_thrust);
+                pwm = 1000 + 500 * ch_throttle;  // for dshot, 1000 is reverse min, 1499 is reverse max
+            } else {
+                // normal positive thrust, either from 1000-2000 without 3D, or from 1500-2000 with 3D
+                ch_throttle = motors->thr_lin.thrust_to_actuator(ch_thrust);
+                pwm = motors->get_pwm_output_min() + (motors->get_pwm_output_max() - motors->get_pwm_output_min()) * ch_throttle;
+            }
+            
+            motors->rc_write(i, pwm);
+
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "No. %d: Thrust = %.2f, throttle = %.2f, pwm = %d", 
+            (int)i,
+            (float)ch_thrust,
+            (float)ch_throttle, 
+            (int)pwm);
+        }
+    }
+    else
+    {
+        // GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Run ModeGuided::output_to_motors, other mode!!!");          
+        motors->output();
+    }
 }
 
 #endif
